@@ -12,17 +12,16 @@ from domain.models import FrameResultDto, HandDto, Point3d, HandednessDto
 
 class HandDetector(BaseDetector):
 
-    def _gesture_result_callback(self, 
+    def _hands_result_callback(self, 
                                 result: Any,  # HandLandmarkerResult type
                                 output_image: mp.Image,
                                 timestamp_ms: int):
-        """ Registro assíncrono de gestos reconhecidos pela webcam
+        """ Registro assíncrono de mãos reconhecidas pela webcam
 
         Args:
             result: Resultado de HandLandmarkerResult contendo:
                 - handedness: List[List[Category]] - Classificação mão (esquerda/direita)
                 - hand_landmarks: List[List[NormalizedLandmark]] - Pontos normalizados [0,1]
-                - hand_world_landmarks: List[List[Landmark]] - Coordenadas 3D do mundo
             output_image (mp.Image): Imagem de saída processada
             timestamp_ms (int): Timestamp em milissegundos da captura
         """
@@ -47,7 +46,7 @@ class HandDetector(BaseDetector):
                 hands.append(hand)
         
         self._latest_result = FrameResultDto(hands_count=len(hands), hands=hands)
-        print(f"Gestos reconhecidos: {len(hands)} mão(s)")
+        print(f"Mãos reconhecidas: {len(hands)} mão(s)")
 
     def __init__(self):
         """Leitura de gestos com as mãos
@@ -59,7 +58,7 @@ class HandDetector(BaseDetector):
             base_options = base_options,
             running_mode = mp_tasks.vision.RunningMode.LIVE_STREAM,
             num_hands = 2,
-            result_callback = self._gesture_result_callback
+            result_callback = self._hands_result_callback
         )
         self._landmarker = mp_vision.HandLandmarker.create_from_options(mp_gesture_options)
     

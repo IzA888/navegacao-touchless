@@ -17,3 +17,20 @@ class HandDto(BaseModel):
 class FrameResultDto(BaseModel):
     hands_count: int
     hands: List[HandDto]
+    
+class CategoryDto(BaseModel):
+    name: str
+    score: float = Field(ge=0.0, le=1.0)
+    index: int = Field(default=-1)
+    display_name: str = Field(default="")
+    
+class GestureDto(BaseModel):
+    gestures: List[CategoryDto]
+    handedness: CategoryDto
+    landmarks: List[Point3d]
+    world_landmarks: List[Point3d]
+    
+class GestureResultDto(BaseModel):
+    hands_count: int
+    hands: List[GestureDto]
+    
