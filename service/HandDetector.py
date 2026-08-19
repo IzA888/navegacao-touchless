@@ -61,10 +61,20 @@ class HandDetector(BaseDetector):
             result_callback = self._hands_result_callback
         )
         self._landmarker = mp_vision.HandLandmarker.create_from_options(mp_gesture_options)
+        
+    def _valid_time(self) -> int:
+        current_ms = int(time.time() * 1000)
+        self._last_timestamp_ms: int = 0
+        
+        if current_ms <= self._last_timestamp_ms:
+            current_ms = self._last_timestamp_ms +1
+            
+        self._last_timestamp_ms = current_ms
+        return current_ms
     
     def process_frame(self, rgb_frame: NDArray) -> None:
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
-        self._landmarker.detect_async(mp_image, (int(time.time() * 1000))) # tempo em milissegundos
+        self._landmarker.detect_async(mp_image, self._valid_time()) # tempo em milissegundos
         
     def get_latest_result(self) -> FrameResultDto:
         return self._latest_result

@@ -3,3 +3,4 @@ mediapipe
 numpy
 pydantic
 matplotlib
+pyautogui

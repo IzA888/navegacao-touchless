@@ -1,13 +1,15 @@
+import time
 from typing import Any
 
 from mediapipe.tasks.python import vision as mp_vision
 from mediapipe.tasks import python as mp_tasks
 import mediapipe as mp
+from numpy.typing import NDArray
 
 from domain.models import CategoryDto, GestureDto, GestureResultDto, HandDto, Point3d
-from interface.IGestureClassifier import BaseDetector
+from interface.IGestureClassifier import BaseClassifier
 
-class GestureClassifier(BaseDetector):
+class GestureClassifier(BaseClassifier):
     
     def _gesture_result_callback(self, 
                                     result: Any,  # GestureLandmarkerResult type
@@ -25,7 +27,7 @@ class GestureClassifier(BaseDetector):
             """
             gestures = []
             
-            if result.hand_landmarks:
+            if result:
                 for i, hand_landmarks in enumerate(result.hand_landmarks):
                     
                     # mapeia landamrks normalizados
@@ -40,7 +42,7 @@ class GestureClassifier(BaseDetector):
                             name=g.category_name,
                             score=g.score,
                             index=g.index,
-                            display_name=g.display_name
+                            # display_name=g.display_name
                         )
                         for g in result.gestures[i]
                     ] if result.gestures and len(result.gestures) > i else []
@@ -51,29 +53,29 @@ class GestureClassifier(BaseDetector):
                         name=cat_hadedness.category_name,
                         score=cat_hadedness.score,
                         index=cat_hadedness.index,
-                        display_name=cat_hadedness.display_name
+                        # display_name=cat_hadedness.display_name
                     )
             
                     #mapeia world landmarks
-                    g_world_landmarks = []
-                    if result.world_landmarks and len(result.world_landmarks) > i:
-                        g_world_landmarks = [
-                            Point3d(x=wlm.x, y=wlm.y, z=wlm.z)
-                            for wlm in result.world_landmarks[i]
-                        ]
+                    # g_world_landmarks = []
+                    # if result.world_landmarks and len(result.world_landmarks) > i:
+                    #     g_world_landmarks = [
+                    #         Point3d(x=wlm.x, y=wlm.y, z=wlm.z)
+                    #         for wlm in result.world_landmarks[i]
+                    #     ]
                     
                     gestures.append(
                         GestureDto(
                             gestures=gesture,
                             handedness=g_handedness,
                             landmarks=g_landmarks,
-                            world_landmarks=g_world_landmarks
+                            # world_landmarks=g_world_landmarks
                         )
                     )
             self._latest_result = GestureResultDto(hands_count=len(gestures), hands=gestures)
             print(f"Gestos reconhecidos: {len(gestures)}")
     
-    def __init__(self, hand:HandDto):
+    def __init__(self):
         self._latest_result: GestureResultDto = GestureResultDto(hands_count=0, hands=[])
         
         base_options = mp_tasks.BaseOptions(model_asset_path="service/gesture_recognizer.task")
@@ -84,19 +86,26 @@ class GestureClassifier(BaseDetector):
             result_callback = self._gesture_result_callback
         )
         self._recognizer = mp_vision.GestureRecognizer.create_from_options(mp_gesture_options)
-    
-    def classify(self, hand: HandDto) -> GestureResultDto:
-        """Classificar gesto da mão
         
-        Args:
-            hand (HandDto): Dados da mão identificada
+    def _valid_time(self) -> int:
+        current_ms = int(time.time() * 1000)
+        self._last_timestamp_ms: int = 0
+
+        
+        if current_ms <= self._last_timestamp_ms:
+            current_ms = self._last_timestamp_ms +1
             
-        Returns:
-            GestureResultDto: Resultado da classificação de gestos
-        """
+        self._last_timestamp_ms = current_ms
+        return current_ms
+    
+    def classify(self, hand: NDArray) -> None:
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=hand)
+        self._recognizer.recognize_async(mp_image, self._valid_time()) # tempo em milissegundos
+
+
+    def get_latest_result(self) -> GestureResultDto:
         return self._latest_result
     
     def close(self) -> None:
-        """Encerra o processamento"""
         self._recognizer.close()
     

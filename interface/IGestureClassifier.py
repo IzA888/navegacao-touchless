@@ -1,11 +1,14 @@
 from abc import ABC, abstractmethod
+from typing import Any
 
-from domain.models import HandDto, GestureResultDto
+from numpy.typing import NDArray
+
+from domain.models import GestureResultDto
 
 
-class BaseDetector(ABC):
+class BaseClassifier(ABC):
     @abstractmethod
-    def classify(self, hand:HandDto) -> GestureResultDto:
+    def classify(self, hand: NDArray) -> None:
         """Identificar gestos com as mãos
 
         Args:
@@ -13,5 +16,20 @@ class BaseDetector(ABC):
 
         Returns:
             GestureResultDto: Resultado da classificação de gestos
+        """
+        pass
+    
+    @abstractmethod
+    def get_latest_result(self) -> GestureResultDto:
+        """Retorna os dados processados
+
+        Returns:
+            GestureResultDto: Resultado mais recente da classificação
+        """
+        pass
+    
+    @abstractmethod
+    def close(self) -> None:
+        """Encerra o processamento do frame
         """
         pass
