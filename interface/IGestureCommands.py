@@ -5,7 +5,7 @@ from domain.models import GestureDto
 
 class BaseCommands(ABC):
     @abstractmethod
-    def execute(self, gesture: GestureDto) -> None:
+    def execute(self, gesture: GestureDto) -> str:
         """Excução de comandos com gestos na mão
 
         Args:

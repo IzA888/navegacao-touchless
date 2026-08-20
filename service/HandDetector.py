@@ -52,6 +52,7 @@ class HandDetector(BaseDetector):
         """Leitura de gestos com as mãos
         """
         self._latest_result: FrameResultDto = FrameResultDto(hands_count=0, hands=[])
+        self._last_timestamp_ms: int = 0
         
         base_options = mp_tasks.BaseOptions(model_asset_path="service/hand_landmarker.task")
         mp_gesture_options = mp_vision.HandLandmarkerOptions(
@@ -64,7 +65,6 @@ class HandDetector(BaseDetector):
         
     def _valid_time(self) -> int:
         current_ms = int(time.time() * 1000)
-        self._last_timestamp_ms: int = 0
         
         if current_ms <= self._last_timestamp_ms:
             current_ms = self._last_timestamp_ms +1

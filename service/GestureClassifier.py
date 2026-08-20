@@ -1,12 +1,13 @@
+import math
 import time
-from typing import Any
+from typing import Any, List, Optional
 
 from mediapipe.tasks.python import vision as mp_vision
 from mediapipe.tasks import python as mp_tasks
 import mediapipe as mp
 from numpy.typing import NDArray
 
-from domain.models import CategoryDto, GestureDto, GestureResultDto, HandDto, Point3d
+from domain.models import CategoryDto, GestureDto, GestureResultDto, Point3d
 from interface.IGestureClassifier import BaseClassifier
 
 class GestureClassifier(BaseClassifier):
@@ -77,6 +78,11 @@ class GestureClassifier(BaseClassifier):
     
     def __init__(self):
         self._latest_result: GestureResultDto = GestureResultDto(hands_count=0, hands=[])
+        self._candidate_gesture: Optional[GestureDto] = None
+        self.current_gesture: Optional[GestureDto] = None
+        self._candidate_count: int = 0
+        self._required_stable_frames = 5
+        self._last_timestamp_ms: int = 0
         
         base_options = mp_tasks.BaseOptions(model_asset_path="service/gesture_recognizer.task")
         mp_gesture_options = mp_vision.GestureRecognizerOptions(
@@ -89,7 +95,6 @@ class GestureClassifier(BaseClassifier):
         
     def _valid_time(self) -> int:
         current_ms = int(time.time() * 1000)
-        self._last_timestamp_ms: int = 0
 
         
         if current_ms <= self._last_timestamp_ms:
@@ -108,4 +113,21 @@ class GestureClassifier(BaseClassifier):
     
     def close(self) -> None:
         self._recognizer.close()
-    
+        
+    def update(self, raw_gesture: GestureDto) -> bool:
+        # gesto detectado, reseta contagem
+        if raw_gesture != self._candidate_gesture:
+            self._candidate_gesture = raw_gesture
+            self._candidate_count = 1
+            return False
+        
+        # mesmo candidato, incrementa
+        self._candidate_count += 1
+        
+        # confirma se atingir frames estáveis
+        if self._candidate_count >= self._required_stable_frames:
+            if self.current_gesture != self._candidate_gesture:
+                self.current_gesture = self._candidate_gesture
+                return True
+            
+        return False

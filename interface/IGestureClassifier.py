@@ -3,7 +3,7 @@ from typing import Any
 
 from numpy.typing import NDArray
 
-from domain.models import GestureResultDto
+from domain.models import GestureDto, GestureResultDto
 
 
 class BaseClassifier(ABC):
@@ -31,5 +31,17 @@ class BaseClassifier(ABC):
     @abstractmethod
     def close(self) -> None:
         """Encerra o processamento do frame
+        """
+        pass
+    
+    @abstractmethod
+    def update(self, raw_gesture: GestureDto) -> bool:
+        """Verifica a transição de estado do gesto
+
+        Args:
+            raw_gesture (Gesture): gesto identificado
+
+        Returns:
+            bool: TRUE apenas quando houver mudança
         """
         pass

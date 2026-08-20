@@ -35,25 +35,26 @@ class NavegacaoApp:
                     break 
                 
                 frame = cv2.flip(frame, 1)
+
                 rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 
                 # detecção de mão
                 self.detector.process_frame(rgb_frame)
                 result = self.detector.get_latest_result()
+                gesture = ""
                 
                 #detecção de gesto
                 if result.hands_count > 0:
-                    detect_gesture = self.classifier.classify(rgb_frame)
+                    self.classifier.classify(rgb_frame)
                     result_gesture = self.classifier.get_latest_result()
                     if result_gesture.hands_count > 0:
-                        self.executor.execute(result_gesture.hands[0])
-                    else:
-                        self.detect_gesture = None
+                        current_gesture = result_gesture.hands[0]
+                        gesture = self.executor.execute(current_gesture)
                 
                 # renderização
-                annotated_frame = self.renderer.render_landmarks_on_image(frame, result)
+                annotated_frame = self.renderer.render_landmarks_on_image(frame, result, gesture)
                 
-
+                cv2.rotate(frame, cv2.ROTATE_90_CLOCKWISE)
                 cv2.imshow("Navegação por gestos.", cv2.cvtColor(annotated_frame, cv2.COLOR_RGB2BGR))
                 
                 key = cv2.waitKey(1) & 0xFF

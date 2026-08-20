@@ -1,71 +1,7 @@
-import math
 import time
-from typing import List
 import pyautogui as pg
-from domain.models import GestureDto, Point3d
+from domain.models import Gesture, GestureDto, Point3d
 from interface.IGestureCommands import BaseCommands
-
-class Gesture:
-    @staticmethod
-    def pinch(pontos: List[Point3d]):
-        thumb_tip, index_tip = pontos[4], pontos[8]
-        dist_pinch = math.hypot(thumb_tip.x -index_tip.x, thumb_tip.y - index_tip.y)
-        if dist_pinch < 0.05:
-            return "Pinch"
-        
-    @staticmethod
-    def open_hand(pontos: List[Point3d]):
-        thumb_tip, index_tip = pontos[4], pontos[8]
-        middle_tip, ring_tip, pinky_tip = pontos[12], pontos[16], pontos[20]
-        is_open = (
-            # thumb_tip.y < pontos[3].y and
-            index_tip.y < pontos[6].y and
-            middle_tip.y < pontos[10].y and
-            ring_tip.y < pontos[14].y and
-            pinky_tip.y < pontos[18].y
-        )
-        if is_open:
-            return "Open_Palm"
-            
-    @staticmethod
-    def close_hand(pontos: List[Point3d]):
-        thumb_tip, index_tip = pontos[4], pontos[8]
-        middle_tip, ring_tip, pinky_tip = pontos[12], pontos[16], pontos[20]
-        is_closed = (
-            # thumb_tip.y > pontos[3].y and
-            index_tip.y > pontos[6].y and
-            middle_tip.y > pontos[10].y and
-            ring_tip.y > pontos[14].y and
-            pinky_tip.y > pontos[18].y
-        )
-        if is_closed:
-            return "Closed_Fist"
-    
-    @staticmethod
-    def point_up(pontos: List[Point3d]):
-        thumb_tip, index_tip = pontos[4], pontos[8]
-        middle_tip, ring_tip, pinky_tip = pontos[12], pontos[16], pontos[20]
-        is_point = (
-            # thumb_tip.y > pontos[3].y and
-            middle_tip.y > pontos[10].y and
-            ring_tip.y > pontos[14].y and
-            pinky_tip.y > pontos[18].y
-        )
-        if is_point and index_tip.y < pontos[6].y:
-            return "Pointing_Up"
-        
-    @staticmethod
-    def point(pontos: List[Point3d]):
-        thumb_tip, index_tip = pontos[4], pontos[8]
-        middle_tip, ring_tip, pinky_tip = pontos[12], pontos[16], pontos[20]
-        is_point = (
-            # thumb_tip.y > pontos[3].y and
-            middle_tip.y > pontos[10].y and
-            ring_tip.y > pontos[14].y and
-            pinky_tip.y > pontos[18].y
-        )
-        if is_point:
-            return "Pointing"
     
 
 class GestureCommands(BaseCommands):
@@ -74,8 +10,36 @@ class GestureCommands(BaseCommands):
         self.last_gesture: GestureDto | None
         self.last_exec_time: float = 0
         self.cooldown_sec: float = cooldown_sec
+        self.screen_w, self.screen_h = pg.size()
+        self.margin: float = 0.15
+        self.smoothing: float = 0.3
         
-    def execute(self, gesture: GestureDto) -> None:
+        #prosição no centro da tela
+        self._prev_x: float = self.screen_w / 2
+        self._prev_y: float = self.screen_h / 2
+        
+    def _move_cursor(self, index_tip: Point3d) -> None:
+        # normalizar
+        norm_x = (index_tip.x - self.margin) / (1.0 - 2 * self.margin)
+        norm_y = (index_tip.y - self.margin) / (1.0 - 2 * self.margin)
+        
+        norm_x = max(0.0, min(1.0,norm_x))
+        norm_y = max(0.0, min(1.0,norm_y))
+        
+        #mapear monitor
+        target_x = norm_x * self.screen_w
+        target_y = norm_y * self.screen_h
+        
+        # filtro de suavização
+        smooth_x = self._prev_x + (target_x - self._prev_x) * self.smoothing
+        smooth_y = self._prev_y + (target_y - self._prev_y) * self.smoothing
+        
+        self._prev_x, self._prev_y = smooth_x, smooth_y
+        
+        pg.moveTo(int(smooth_x), int(smooth_y))
+
+        
+    def execute(self, gesture: GestureDto) -> str:
         current_time = time.time()
         
         # if gesture == self.last_gesture:
@@ -83,33 +47,32 @@ class GestureCommands(BaseCommands):
         
         # evitar falsos positivos
         if (current_time - self.last_exec_time) < self.cooldown_sec:
-            return
+            return ""
     
         self.last_gesture = gesture
         self.last_exec_time = current_time
         
         if Gesture.open_hand(gesture.landmarks) == "Open_Palm":
-            print("Mão aberta - Aguardando comandos")
-            pg.displayMousePosition
-            
-        if Gesture.pinch(gesture.landmarks):
-            print("Pinça - Click no mouse")
-            pg.displayMousePosition
+            return "Mão aberta - Aguardando comandos"  
+        elif Gesture.pinch(gesture.landmarks):
             pg.click()
-            
-        if Gesture.close_hand(gesture.landmarks) == "Closed_Fist":
-            print("Mão fechada - click duplo")
-            pg.displayMousePosition
-            pg.doubleClick()
-            
-        if Gesture.point_up(gesture.landmarks) == "Pointing_Up":
-            print("Para cima - rolar a tela")
-            pg.displayMousePosition
-            pg.hscroll
-            
-        if Gesture.point(gesture.landmarks) == "Pointing":
-            pg.displayMousePosition
-            pg.center
+            return "Pinça - Click no mouse"
+        elif Gesture.close_hand(gesture.landmarks) == "Closed_Fist":
+            pg.rightClick()
+            return "Mão fechada - click direito"
+        elif Gesture.point_up(gesture.landmarks) == "Pointing_Up":
+            pg.scroll(300)
+            return "Para cima - rolar a tela"
+        elif Gesture.point_down(gesture.landmarks) == "Pointing_Down":
+            pg.scroll(-300)
+            return "Para baixo - rolar a tela"
+        elif Gesture.point(gesture.landmarks) == "Pointing":
+            self._move_cursor(gesture.landmarks[0])
+            return "Apontando"
+
+        return ""
             
     def limpar(self) -> None:
         self.last_gesture = None
+        
+    
